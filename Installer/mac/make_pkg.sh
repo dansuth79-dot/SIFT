@@ -15,7 +15,11 @@ for b in "$W/vst3/SIFT.vst3" "$W/au/SIFT.component" "$W/app/SIFT.app"; do codesi
 
 build_component () { # name root install-location [scripts]
   pkgbuild --analyze --root "$W/$2" "$W/$1.plist" >/dev/null
-  /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$W/$1.plist"
+  # stop macOS "relocating" the install to an older copy elsewhere on disk
+  python3 -c 'import plistlib,sys
+p=sys.argv[1]; d=plistlib.load(open(p,"rb"))
+for x in d: x["BundleIsRelocatable"]=False
+plistlib.dump(d,open(p,"wb"))' "$W/$1.plist"
   args=(--root "$W/$2" --component-plist "$W/$1.plist" --install-location "$3"
         --identifier "com.switchkicker.sift.$1" --version "$VER")
   [ -n "${4:-}" ] && args+=(--scripts "$4")
