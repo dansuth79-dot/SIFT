@@ -4,6 +4,8 @@ name: Build SIFT
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
@@ -44,3 +46,19 @@ jobs:
         with:
           name: SIFT-Mac-unsigned
           path: out/*.zip
+
+  # Push a tag like v1.0.1 to publish both builds as a GitHub pre-release with public download links.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          name: SIFT ${{ github.ref_name }}
+          files: dist/*
