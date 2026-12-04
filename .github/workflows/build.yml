@@ -1,0 +1,46 @@
+# Builds SIFT for Windows (installer) and Mac (VST3 + AU + app) in the cloud.
+# Runs on every upload/commit, or from the Actions tab ("Run workflow").
+name: Build SIFT
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build SIFT (Release)
+        run: |
+          cmake -B build -A x64
+          cmake --build build --config Release --parallel
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Make installer
+        shell: pwsh
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /Q "Installer\SIFT Setup.iss"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SIFT-Windows-Setup
+          path: Installer/Output/*.exe
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add Audio Unit format on Mac
+        run: sed -i '' 's/FORMATS VST3 Standalone/FORMATS AU VST3 Standalone/' CMakeLists.txt
+      - name: Build SIFT (Release, Apple Silicon + Intel)
+        run: |
+          cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --config Release --parallel 4 -- -quiet
+      - name: Package
+        run: |
+          mkdir -p out
+          R=build/SIFT_artefacts/Release
+          ditto -c -k --keepParent "$R/VST3/SIFT.vst3"      out/SIFT-Mac-VST3.zip
+          ditto -c -k --keepParent "$R/AU/SIFT.component"   out/SIFT-Mac-AU.zip
+          ditto -c -k --keepParent "$R/Standalone/SIFT.app" out/SIFT-Mac-App.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SIFT-Mac-unsigned
+          path: out/*.zip
