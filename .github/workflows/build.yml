@@ -35,17 +35,12 @@ jobs:
         run: |
           cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
           cmake --build build --config Release --parallel 4 -- -quiet
-      - name: Package
-        run: |
-          mkdir -p out
-          R=build/SIFT_artefacts/Release
-          ditto -c -k --keepParent "$R/VST3/SIFT.vst3"      out/SIFT-Mac-VST3.zip
-          ditto -c -k --keepParent "$R/AU/SIFT.component"   out/SIFT-Mac-AU.zip
-          ditto -c -k --keepParent "$R/Standalone/SIFT.app" out/SIFT-Mac-App.zip
+      - name: Make Mac installer (.pkg)
+        run: bash Installer/mac/make_pkg.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: SIFT-Mac-unsigned
-          path: out/*.zip
+          name: SIFT-Mac-Setup
+          path: Installer/Output/*.pkg
 
   # A commit whose message contains [release] publishes both builds as a GitHub pre-release,
   # tagged with the version from CMakeLists.txt (e.g. v1.0.1), with public download links.
