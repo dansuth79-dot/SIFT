@@ -36,7 +36,12 @@ jobs:
           cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
           cmake --build build --config Release --parallel 4 -- -quiet
       - name: Make Mac installer (.pkg)
-        run: bash Installer/mac/make_pkg.sh
+        run: |
+          set +e
+          bash Installer/mac/make_pkg.sh > pkg.log 2>&1
+          rc=$?
+          cat pkg.log
+          if [ $rc -ne 0 ]; then tail -25 pkg.log | while IFS= read -r l; do echo "::error::$l"; done; exit $rc; fi
       - uses: actions/upload-artifact@v4
         with:
           name: SIFT-Mac-Setup

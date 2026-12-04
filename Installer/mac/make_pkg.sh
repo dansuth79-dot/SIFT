@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds Installer/Output/SIFT-<version>-Mac.pkg from a Release build (run on macOS).
 set -euo pipefail
+trap 'echo "make_pkg.sh failed at line $LINENO: $BASH_COMMAND"' ERR
 cd "$(dirname "$0")/../.."
 VER=$(sed -n 's/^project(SIFT VERSION \([0-9.]*\)).*/\1/p' CMakeLists.txt)
 R=build/SIFT_artefacts/Release
@@ -25,5 +26,5 @@ build_component au   au   "/Library/Audio/Plug-Ins/Components" "Installer/mac/sc
 build_component app  app  "/Applications"
 
 productbuild --distribution Installer/mac/distribution.xml --package-path "$W/pkgs" \
-             --resources Installer/mac/resources --version "$VER" "Installer/Output/SIFT-$VER-Mac.pkg"
+             --resources Installer/mac/resources "Installer/Output/SIFT-$VER-Mac.pkg"
 echo "Built Installer/Output/SIFT-$VER-Mac.pkg"
