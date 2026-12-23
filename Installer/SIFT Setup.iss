@@ -3,7 +3,7 @@
 ; Expects a Release build in ..\build (run build.bat or make_installer.bat first).
 
 #define AppName      "SIFT"
-#define AppVersion   "1.0.1"
+#define AppVersion   "1.0.2"
 #define AppPublisher "Switchkicker Audio"
 #define AppURL       "https://switchkick.gumroad.com/l/sift"
 #define BuildDir     "..\build\SIFT_artefacts\Release"

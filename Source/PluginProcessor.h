@@ -42,6 +42,9 @@ public:
     const juce::Array<SoundInfo>& getSounds() const  { return sounds; }
     int getSelected() const                          { return selected; }
     int getTotalResults() const                      { return totalResults; }
+    bool canLoadMore() const      { return ! searching && ! loadingMore && sounds.size() > 0 && sounds.size() < totalResults; }
+    bool isLoadingMore() const    { return loadingMore; }
+    void loadMore();                                 // fetch the next page and add it to the list
     juce::String getLastQuery() const                { return lastQuery; }
 
     void selectSound (int index);
@@ -96,7 +99,10 @@ private:
 
     juce::Array<SoundInfo> sounds;
     int selected = -1, totalResults = 0, searchGen = 0;
-    bool searching = false, loggingIn = false, needCode = false;
+    bool searching = false, loggingIn = false, needCode = false, loadingMore = false;
+    SearchFilters lastFilters;
+    int page = 1;
+    void prepareSounds (int fromIndex, int gen);     // find existing originals + start preview loads
     std::atomic<bool> loginCancel { false };
     juce::String lastQuery, status = "Search Freesound for any sound.";
 

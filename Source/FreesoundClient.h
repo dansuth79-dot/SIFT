@@ -33,6 +33,7 @@ struct SearchFilters
     juce::String tonality, note;        // "C minor", "C#"; empty = any
     juce::String kind = "any";          // any / loop / oneshot
     int count = 40;
+    int page = 1;                       // Freesound result page (1-based)
 };
 
 /** Talks to the Freesound API. Every call blocks: run them on background threads. */

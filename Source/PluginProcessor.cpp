@@ -180,6 +180,9 @@ void SiftProcessor::search (const SearchFilters& f)
     const int gen = ++searchGen;
     searching = true;
     lastQuery = f.query.trim();
+    lastFilters = f;
+    page = 1;
+    loadingMore = false;
     sounds.clear();
     selected = -1;
     totalResults = 0;
@@ -207,28 +210,86 @@ void SiftProcessor::search (const SearchFilters& f)
             sounds = found;
             totalResults = total;
 
-            // reuse originals already downloaded (download folder, this search's subfolder, and the default folder)
-            bool fb = false;
-            Array<File> places { getDownloadRoot (fb), getOutputFolder (fb), getDefaultFolder() };
-            for (auto& s : sounds)
-                for (auto& folder : places)
-                    if (folder.isDirectory() && s.original == File())
-                        for (auto& file : folder.findChildFiles (File::findFiles, false, "*__" + String (s.id) + ".*"))
-                            if (! file.getFileName().endsWith (".part"))
-                                s.original = file;
-
-            for (auto& s : sounds)
-                if (s.previewUrl.isNotEmpty())
-                {
-                    const int id = s.id;
-                    const auto url = s.previewUrl;
-                    pool.addJob ([this, gen, id, url] { loadPreviewAndPeaks (gen, id, url); });
-                }
+            prepareSounds (0, gen);
 
             if (sounds.isEmpty())
                 setStatus ("Nothing found. Try other words or loosen the filters.");
             else
-                setStatus (String (total) + " sounds for \"" + lastQuery + "\". Arrow up/down to audition, ENTER to get one.");
+                setStatus (String (total) + " sounds for \"" + lastQuery + "\". Arrow up/down to audition, ENTER to get one."
+                           + (total > sounds.size() ? " Scroll down for more." : ""));
+        });
+    });
+}
+
+void SiftProcessor::prepareSounds (int fromIndex, int gen)
+{
+    // reuse originals already downloaded (download folder, this search's subfolder, and the default folder)
+    bool fb = false;
+    Array<File> places { getDownloadRoot (fb), getOutputFolder (fb), getDefaultFolder() };
+    for (int i = fromIndex; i < sounds.size(); ++i)
+    {
+        auto& s = sounds.getReference (i);
+        for (auto& folder : places)
+            if (folder.isDirectory() && s.original == File())
+                for (auto& file : folder.findChildFiles (File::findFiles, false, "*__" + String (s.id) + ".*"))
+                    if (! file.getFileName().endsWith (".part"))
+                        s.original = file;
+
+        if (s.previewUrl.isNotEmpty())
+        {
+            const int id = s.id;
+            const auto url = s.previewUrl;
+            pool.addJob ([this, gen, id, url] { loadPreviewAndPeaks (gen, id, url); });
+        }
+    }
+}
+
+void SiftProcessor::loadMore()
+{
+    if (! canLoadMore())
+        return;
+
+    auto cfg = config();
+    auto f = lastFilters;
+    f.page = page + 1;
+    const int gen = searchGen;
+    loadingMore = true;
+    sendChangeMessage();
+
+    pool.addJob ([this, cfg, f, gen]
+    {
+        Array<SoundInfo> found;
+        int total = 0;
+        auto r = client.search (cfg, f, found, total);
+
+        post ([this, r, found, total, gen, f]
+        {
+            if (gen != searchGen)
+                return;
+            loadingMore = false;
+
+            if (! r.ok)
+            {
+                totalResults = sounds.size();   // stop asking; the error explains why
+                setStatus (r.error);
+                return;
+            }
+
+            page = f.page;
+            const int from = sounds.size();
+            for (auto& s : found)
+            {
+                bool dup = false;
+                for (auto& e : sounds) dup = dup || e.id == s.id;
+                if (! dup) sounds.add (s);
+            }
+            if (found.isEmpty() || sounds.size() == from)
+                totalResults = sounds.size();   // nothing new came back: treat as the end
+            else
+                totalResults = jmax (total, sounds.size());
+
+            prepareSounds (from, gen);
+            setStatus ("Showing " + String (sounds.size()) + " of " + String (totalResults) + " sounds for \"" + lastQuery + "\".");
         });
     });
 }

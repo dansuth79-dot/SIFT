@@ -161,6 +161,8 @@ FreesoundClient::Result FreesoundClient::search (const Config& cfg, const Search
                      .withParameter ("query", f.query)
                      .withParameter ("fields", fields)
                      .withParameter ("page_size", juce::String (juce::jlimit (1, 150, f.count)));
+        if (f.page > 1)
+            u = u.withParameter ("page", juce::String (f.page));
         if (cfg.apiKey.isNotEmpty())
             u = u.withParameter ("token", cfg.apiKey);
         if (! filters.isEmpty())

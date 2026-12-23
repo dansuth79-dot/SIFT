@@ -740,7 +740,11 @@ void SiftEditor::paint (Graphics& g)
         g.strokePath (mag, PathStrokeType (2.0f, PathStrokeType::curved, PathStrokeType::rounded),
                       AffineTransform::translation ((float) searchR.getX() + 18.0f, (float) searchR.getCentreY() - 9.0f));
         g.setFont (Studio::mono (11.0f));
-        const String count = proc.isSearching() ? "SEARCHING..." : (proc.getTotalResults() > 0 ? String (proc.getTotalResults()) + " RESULTS" : String());
+        const int shown = proc.getSounds().size(), total = proc.getTotalResults();
+        const String count = proc.isSearching()    ? "SEARCHING..."
+                           : proc.isLoadingMore()  ? String (shown) + " OF " + String (total) + "  -  LOADING MORE..."
+                           : total > shown         ? String (shown) + " OF " + String (total) + " RESULTS"
+                           : total > 0             ? String (total) + " RESULTS" : String();
         g.drawText (count, searchR.reduced (18, 0), Justification::centredRight, false);
     }
 
@@ -950,6 +954,15 @@ void SiftEditor::timerCallback()
     wave.repaint();
     if (overlay.isVisible() && overlay.getMode() == OverlayPanel::Mode::waiting)
         overlay.repaint();
+
+    // endless scroll: fetch the next page when the list gets near its end
+    if (proc.canLoadMore())
+    {
+        const int rows = getNumRows();
+        const int lastVisible = list.getRowContainingPosition (10, list.getHeight() - 4);
+        if (lastVisible < 0 || lastVisible >= rows - 6 || proc.getSelected() >= rows - 3)
+            proc.loadMore();
+    }
 
     bool anyDownloading = false;
     for (auto& s : proc.getSounds())
